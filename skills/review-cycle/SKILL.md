@@ -9,15 +9,16 @@ metadata:
 
 # Review cycle
 
-Read code-review and fix-review before starting. If either is unavailable, name
-the stage that cannot run. Do not start a second cycle while another process
-manages the same review. Keep your own fix commits in the current cycle.
+Read code-review and fix-review before starting. If either is unavailable,
+identify the blocked stage and report the cycle as incomplete. Keep your
+own fix commits in this cycle.
 Respond in the user's language; preserve identifiers and classification labels.
 
 ## Target and authorization
 
 Require an explicitly selected Git commit or range. After your own authorized
-commit, use its exact hash without asking for it again. Resolve the target as specified by code-review. Pass the requested form,
+commit, use its exact hash without asking for it again. Resolve the target
+as specified by code-review. Pass the requested form,
 resolved base and tip, comparison method, selected merge parent when
 applicable, and included commits between stages. Ask if ambiguous;
 do not select all unpushed history automatically. Working trees, staged changes,
@@ -39,9 +40,14 @@ Do not start if the user excluded review or another process already manages it.
 Changes limited to status text or formatting may not need a full cycle if their
 meaning and behavior are unchanged. Assess effects before excluding generated code,
 tests, CI, configuration, resources, or operational documentation. A previous
-clean review does not exempt new code. Do not repeat an unchanged verified target.
+clean review does not exempt new code. Reopen a verified target only for new
+evidence, changed conditions, or a gap in the required coverage.
 
-Record the original comparison base and included commits before fixing anything.
+Assign one owner to coordinate edits, the Git index, commits, and checks
+that share mutable data. Record the original base, tip, and included commits.
+At each handoff verify these hashes and the current target. If HEAD moves,
+recheck the scope before applying fixes. Keep a record of each role's checks.
+Reuse a success only under code-review's “Choose checks by effect” rules.
 For a root, use the empty tree as the comparison base. A later full pass must
 cover “from <root-hash>, inclusive, through <tip-hash>” and empty-tree-to-tip
 comparison, not `root..tip`. For merges, retain the agreed comparison base.
@@ -62,12 +68,13 @@ do not silently include it in the task.
    authorized, or cannot provide separate context, review the target yourself
    in a separate pass and report the lack of independence. If independent review
    is required, this fallback leaves the cycle `incomplete`.
-   Author and reviewer must not edit the same copy at the same time.
-2. **Coverage.** Check what the reviewer inspected and which version they ran.
-   For interactive changes, the reviewer must run the affected workflow in its
-   target runtime as required by code-review. This does not always require a
-   browser. Keep author/CI results separate. Ask the reviewer to complete any
-   available but omitted scenarios or missing Insight block in the same round.
+   Do not allow concurrent edits or competing tests on shared data.
+2. **Coverage.** Verify the complete diff, direct dependencies, and version
+   inspected. Apply code-review's check selection. For substantive changes
+   the reviewer runs focused checks on the pinned target, including an API
+   call or test for API behavior and an observed interaction for UI behavior.
+   Keep author and CI results separate. Request missing checks, `Comments`,
+   or `★ Insight ───` coverage from the reviewer in the same round.
    An author's supplemental pass does not satisfy required independent coverage.
    For unavailable runs, record the obstacle and unverified outcome. Do not
    report incomplete coverage as a complete review with no findings or treat
@@ -77,8 +84,11 @@ do not silently include it in the task.
    evidence, significant remaining defects, and checks as well as counts. Carry
    open defects across rounds, including ones marked `repeat` or `deferred`.
    Propose separate tasks for out-of-scope Insight observations; do not implement them.
-4. **Fixes.** After required pre-commit checks pass, create a separate commit if
-   authorized and if the exact patch can be safely isolated under fix-review.
+4. **Fixes.** Group compatible corrections before required project checks.
+   Check the resulting snapshot at each required stage. Before a rerun,
+   name the changed input or coverage gap. After required pre-commit checks
+   pass, create a separate commit if authorized and if the exact patch can
+   be safely isolated under fix-review.
    Follow project commit conventions and record the hash and verified version.
    Without a fix commit, do not start another round on those edits. New regression
    tests must detect the original failure. Continue this cycle after a fix commit.
@@ -90,14 +100,15 @@ Use project or agreed-plan limits when specified. Otherwise allow at most three
 rounds in the first pass and, if needed, one full second pass of at most two
 rounds. The limits control effort; they do not establish that review is complete.
 One round includes a review and processing its findings. Adding missing parts
-to the same report does not start a new round. Number rounds and do not reset
-the counter after fix commits.
+to the same report does not start a new round. With the default limits, use
+`I.1`–`I.3` and `II.1`–`II.2`. Keep the counter across fix commits.
 
 First use the fix diff and affected workflows to decide whether the fixes need
 review. Do not decide from `defect`/`hardening`/`nit` labels alone. Changes to
-behavior, contracts, executable configuration, or required checks need review.
-Purely cosmetic fixes may finish without another review after you check their
-effects. Then apply these rules in order:
+behavior, contracts, executable configuration, tests, generators, or checks
+need review. A verified prose correction with no such effect may finish
+without another round. Recheck earlier open items against the latest version
+even if the new report is clean. Apply the following rules in order.
 
 1. **A completion condition is unmet:** a material confirmed defect is still open,
    required coverage of the current round is incomplete (including independence

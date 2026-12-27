@@ -12,6 +12,8 @@ metadata:
 Review the target supplied in the current request. Accept optional depth
 `high` (default) or `medium`; `<depth> for <target>` is also valid input.
 Read the actual request instead of relying on argument placeholders.
+If assigned as the independent reviewer, inspect the target yourself without
+delegating it again. Disclose any shared author context.
 
 Do not edit source files, the Git index, refs, or the user's branch. Do not run
 `git checkout`, `stash`, `reset`, `clean`, or `commit`. Do not invoke fix-review
@@ -37,21 +39,25 @@ to enable review. If the target is missing or ambiguous, ask for the hash or ran
 Do not choose HEAD, all unpushed history, or working changes yourself.
 
 Use `base` for the comparison's starting tree and `tip` for its ending commit.
+Resolve each ref once with `git rev-parse --verify --end-of-options "REF^{commit}"`
+using the current shell's quoting. Use the resulting hashes for all comparisons,
+even if a branch moves.
 
-- **Commit:** resolve to a full hash. Compare an ordinary commit with its
+- **Commit.** Include only that commit. Compare an ordinary commit with its
   parent, or a root commit with an empty tree. For a merge, identify the
   comparison parent; ask if the context does not establish it. A combined diff
   is not a complete replacement for that comparison.
-- **Range `A..B` or `A^..B`:** resolve both endpoints and name the base and tip.
-  Review the diff between those trees; list `git log base..tip` separately.
-  In `A^..B`, the base is A's first parent. Verify that A is in the commit list;
-  A^ being an ancestor of B is insufficient. Ask about intent if A is missing
-  or the base is not an ancestor of tip. A root has no `A^`.
-- **Root through tip, inclusive:** require an explicitly selected full history
-  and a verified root ancestor of tip. Include root in the commit list and
-  compare the empty tree with tip. Do not call this `root..tip`, which excludes
-  root from the commit list.
-- **Handoff:** record the requested form, resolved full base and tip hashes,
+- **Range.** `A..B` excludes A. For `A^..B` or `A^1..B`, resolve A first
+  and use its first parent as base. A root has no parent. Verify ancestry with
+  `git merge-base --is-ancestor BASE TIP` and list the commits with
+  `git rev-list --reverse BASE..TIP`. For an inclusive range, check that A's
+  full hash occurs in this list. A sibling branch can share the same base.
+  Clarify divergent, empty, or unexpected selections before review.
+  Compare the two trees with `git diff BASE TIP` and read the commit messages.
+- **Root through tip, inclusive.** Require an explicitly selected full history
+  and a verified root ancestor of tip. Check `git rev-list --reverse TIP`
+  for that root and any unexpected branches. Compare the empty tree with tip.
+- **Handoff.** Record the requested form, resolved full base and tip hashes,
   comparison method, selected merge parent when applicable, and included commits.
   For a root comparison, identify the base as the empty tree instead of a commit.
 
@@ -82,11 +88,28 @@ assume npm, Docker, WSL, or a browser. Use the current shell's syntax and quote
 paths correctly. A configuration file does not prove that its SDK, service,
 emulator, tool, or credentials are available. Check Windows and WSL separately.
 
-Find commands in project rules, CI, manifests, and existing scripts. Do not
-assume a fixed priority among these sources. Run focused checks first, then
-required project checks. Do not install tools, change dependencies, or run migrations
-without authorization. Consult [verification examples](references/verification.md)
-when the environment or required coverage is unclear.
+Find commands in project rules, CI, manifests, and existing scripts. Resolve
+conflicts using the project's own rules. Do not install tools, change
+dependencies, or run migrations without authorization.
+Consult [verification examples](references/verification.md) for platform details.
+
+### Choose checks by effect
+
+- For prose alone, compare the claim with the implementation and check who
+  reads the text. Static review suffices if you establish that no behavior or
+  machine-readable output changes. Keep required project checks for your role.
+- Annotations, directives, examples, and generated descriptions can affect
+  tools or contracts. Check the relevant consumer and resulting artifact
+  when impact is possible. Cover all effects of a mixed change.
+- For changes to behavior, contracts, configuration, tests, or checks, run
+  a focused check yourself on the pinned tip. Exercise a working case and
+  a relevant failure. For shared logic, include another consumer that should
+  keep working. Check that the test can detect the failure it claims to cover.
+- Run broader checks when the project requires them for your role or focused
+  evidence leaves a material gap. A new round alone does not require a full suite.
+  Before repeating a successful check, identify the changed input or gap.
+  Reuse your own result only if the snapshot, command, cwd, profile, environment,
+  dependencies, data, and coverage still match. Keep author and CI results separate.
 
 ## 3. Inspect the change and affected workflows
 
@@ -105,23 +128,24 @@ when the environment or required coverage is unclear.
    can establish that a feature is supported. Separately check that it is present,
    configured, and working in this environment. Use current official documentation
    for unfamiliar APIs or versions.
-5. Check which failures existing tests detect. The existence of tests, mocks, or
-   coverage figures does not establish correct behavior. Run relevant checks.
-   Record command, cwd, code version, result, and key output. The executed copy
-   must match the target: verify its hash and local changes. If the checkout
-   differs or has local changes, use an authorized temporary copy of the
-   required tree without changing user refs. Account for
-   dependencies, submodules, LFS, and runtime resources. If this is unavailable,
-   report the obstacle; tests of another version do not verify this target.
-6. For UI or interactive changes, reproduce the affected workflow in its target
-   runtime: a browser for web, a loaded extension for extension behavior, or the
-   app, engine, or emulator for native code. Exercise relevant failure and lifecycle
-   branches. Use suitable calls or tests for CLI, API, or library changes. Discover
-   available tools first: browser integrations are one option, not a requirement.
-   Use the project's test runner when appropriate. Do not require Playwright for
-   native code. State observed obstacles without inventing causes. A build, headless run,
-   or screenshot does not verify all interactive behavior.
-7. Make a separate `Insight` pass over weak points in the affected workflow and
+5. Verify the executed copy, including the loaded build or service, against
+   the tip and local changes. For a different or dirty checkout, use an
+   authorized temporary copy of the required tree without changing user refs.
+   Account for dependencies, submodules, LFS, and runtime resources. Record
+   the command, cwd, version, result, and key output. Results from another
+   version cannot establish behavior at tip.
+6. Exercise changed interactions yourself in the target runtime. Use a
+   headless browser for web workflows where supported, a loaded extension
+   for extension behavior, or the target app, engine, or emulator. Observe
+   the result of an action, relevant failures, recovery, and lifecycle changes.
+   A screenshot or build alone cannot establish interaction. Close sessions
+   you started. For API, CLI, or library behavior, run a relevant call or test.
+   If execution is blocked, report the observed obstacle and unverified outcome.
+7. Check comments about the affected mechanism, including unchanged lines.
+   Verify claims against behavior and direct consumers. Trace generated text
+   to its source. Flag false rules and stale claims with a location and
+   evidence. Preserve useful reasons and constraints. Skip stylistic preferences.
+8. Make a separate `Insight` pass over weak points in the affected workflow and
    direct dependencies: contracts, persistence, errors, and outcome verification
    as applicable. At `medium`, restrict this pass to paths affected by fixes.
    Do not turn it into a repository-wide audit.
@@ -186,8 +210,15 @@ List findings by descending severity:
 - recommendation: <minimal fix direction, without editing>
 ```
 
-If none, state “No findings” within the declared scope. Always include
-`★ Insight ───` with:
+If none, state “No findings” within the declared scope.
+
+Always include a brief `Comments` summary covering what you checked, omissions,
+and any inaccurate claims. Give the location, evidence or missing facts, and
+the correction needed. Count a material documentation defect introduced by the
+diff once as a finding and cite its number here. Keep pre-existing inaccuracies
+separate from diff counts.
+
+Always include `★ Insight ───` with the following information.
 
 - **Coverage:** inspected entities, paths, and processes; omissions and reasons.
 - **Observations:** specific location, scenario, consequence, evidence or labeled
